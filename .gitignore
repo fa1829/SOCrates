@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+audit_log.jsonl
+triage_report.md
+verdicts.json
+.pytest_cache/
+.ruff_cache/

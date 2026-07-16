@@ -1,0 +1,7 @@
+# SOCrates core is intentionally dependency-free (Python stdlib only).
+# Dev/test tooling:
+pytest
+ruff
+# Optional upgrade path (see README roadmap):
+# sentence-transformers   # embedding-based RAG
+# chromadb                # vector store
