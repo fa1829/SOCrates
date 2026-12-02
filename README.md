@@ -131,6 +131,9 @@ Measured baseline (deterministic rules, `reports/eval/`, 2 December 2026):
 | Train templates | 108 | 0.639 | 0.683 | 0.810 | 0.917 | 0.645 | 0.294 | 0 | 6/6 |
 | **Test templates (unseen)** | **60** | **0.450** | **0.243** | **0.609** | **0.800** | **0.545** | **0.155** | **0** | **6/12** |
 
+Compare any runs with confidence intervals: `socrates compare reports/eval/heuristic_test.json <model run>.json`.
+Use your own Sentinel alerts with `socrates label` and `--dataset` ([docs/REAL_DATA.md](docs/REAL_DATA.md)).
+
 The drop from train to test templates is the point of the split: keyword rules do not generalise to scenario
 types they were not written for. **LLM and fine-tuned results are not reported yet** — they have to be run on
 real hardware and will be added with the exact model, quantisation and hardware. See
@@ -147,8 +150,9 @@ python -m socrates.finetune.train --config finetune/qlora.yaml --smoke   # CPU c
 The SFT set is produced by the **same prompt builder used at inference**, so a small model learns the exact
 contract: cite fact IDs, emit only live ATT&CK IDs, propose only allowed actions, ignore instructions inside
 telemetry. Loss is on the assistant turn only. Train on a free GPU with
-[finetune/SOCrates_QLoRA_Colab.ipynb](finetune/SOCrates_QLoRA_Colab.ipynb), export to GGUF, `ollama create`,
-and evaluate against the base model and the rule baseline with the same harness:
+[finetune/SOCrates_QLoRA_Colab.ipynb](https://colab.research.google.com/github/fa1829/SOCrates/blob/feat/v2-mssp-soar/finetune/SOCrates_QLoRA_Colab.ipynb)
+— it trains, converts to GGUF, serves base and fine-tuned models with Ollama in the session, and prints the
+comparison against the base model and the rule baseline:
 [docs/FINETUNING.md](docs/FINETUNING.md), [MODEL_CARD.md](MODEL_CARD.md).
 
 ## Repository layout
@@ -169,10 +173,10 @@ src/socrates/
   sla.py           per-tenant SLA clock from detection time
   audit.py         per-tenant hash-chained audit log
   api.py           FastAPI with per-tenant keys; static/console.html analyst console
-  evaluation/      labelled dataset generator, metrics, harness
+  evaluation/      labelled dataset generator, labelling CLI for real alerts, metrics, harness, compare
   finetune/        SFT dataset builder, QLoRA trainer, merge/export
 tenants/  playbooks/  knowledge/  data/  reports/eval/  finetune/  deploy/  docs/
-tests/             75 tests: privacy property checks, policy rules, adversarial "obedient model" tests
+tests/             80 tests: privacy property checks, policy rules, adversarial "obedient model" tests
 ```
 
 ## Limitations (read before relying on it)

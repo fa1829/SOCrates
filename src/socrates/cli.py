@@ -112,8 +112,23 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from .evaluation.harness import run_eval
 
     report = run_eval(engine=args.engine, provider=_provider(args, None), out_dir=Path(args.out),
-                      split=args.split, samples=args.samples, limit=args.limit)
+                      split=args.split, samples=args.samples, limit=args.limit,
+                      dataset=Path(args.dataset) if args.dataset else None)
     print(json.dumps(report["metrics"], indent=2))
+    return 0
+
+
+def cmd_label(args: argparse.Namespace) -> int:
+    from .evaluation.labeling import label_file
+
+    label_file(args.file, args.out, fmt=args.format)
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    from .evaluation.compare import compare_reports
+
+    print(compare_reports([Path(r) for r in args.reports], n_boot=args.bootstrap))
     return 0
 
 
@@ -140,7 +155,7 @@ def cmd_attack(args: argparse.Namespace) -> int:
 def cmd_finetune(args: argparse.Namespace) -> int:
     from .finetune.dataset import build_sft_dataset
 
-    stats = build_sft_dataset(Path(args.out), seed=args.seed)
+    stats = build_sft_dataset(Path(args.out), seed=args.seed, extra=Path(args.extra) if args.extra else None)
     print(json.dumps(stats, indent=2))
     return 0
 
@@ -191,8 +206,20 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--split", default="test", choices=["train", "test", "all"])
     ev.add_argument("--out", default="reports/eval")
     ev.add_argument("--limit", type=int, default=None)
+    ev.add_argument("--dataset", default=None, help="labelled JSONL (e.g. from `socrates label`)")
     engine_args(ev)
     ev.set_defaults(func=cmd_eval)
+
+    lb = sub.add_parser("label", help="label real alerts (e.g. a Sentinel export) into a private eval set")
+    lb.add_argument("file", help="JSON / JSONL / Sentinel CSV export")
+    lb.add_argument("--out", default="data/private/labeled.jsonl")
+    lb.add_argument("--format", default="auto", choices=["auto", "suricata", "sentinel", "defender", "generic"])
+    lb.set_defaults(func=cmd_label)
+
+    cp = sub.add_parser("compare", help="compare eval reports (paired bootstrap 95% CIs vs the first)")
+    cp.add_argument("reports", nargs="+", help="reports/eval/<engine>_<split>.json files; first = reference")
+    cp.add_argument("--bootstrap", type=int, default=2000)
+    cp.set_defaults(func=cmd_compare)
 
     s = sub.add_parser("serve", help="run the HTTP API")
     s.add_argument("--tenants", required=True)
@@ -214,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     bd = ft_sub.add_parser("build-dataset", help="write SFT train/val JSONL from the labelled set")
     bd.add_argument("--out", default="finetune/data")
     bd.add_argument("--seed", type=int, default=7)
+    bd.add_argument("--extra", default=None, help="your labelled real alerts; only their train split is used")
     bd.set_defaults(func=cmd_finetune)
 
     args = p.parse_args(argv)

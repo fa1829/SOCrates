@@ -25,7 +25,14 @@ needs no downloads. It proves data → masking → LoRA → save works. Its loss
 
 ## 3. Train on a GPU
 
-Open `finetune/SOCrates_QLoRA_Colab.ipynb` in Colab or Kaggle (a T4 is enough for a 3B model in 4-bit), or:
+**Colab (recommended):** open
+[`finetune/SOCrates_QLoRA_Colab.ipynb`](https://colab.research.google.com/github/fa1829/SOCrates/blob/feat/v2-mssp-soar/finetune/SOCrates_QLoRA_Colab.ipynb),
+choose `Runtime → Change runtime type → T4 GPU`, then `Runtime → Run all`. It mounts your Google Drive, trains,
+converts, serves base and fine-tuned models with Ollama inside the session, evaluates both plus the rule baseline,
+and prints the comparison. On the T4 the trainer uses fp16 automatically (the T4 has no bf16). Your own labelled
+alerts are picked up from `MyDrive/socrates/private/labeled.jsonl` if present (see `REAL_DATA.md`).
+
+**Your own GPU:**
 
 ```bash
 python -m socrates.finetune.train --config finetune/qlora.yaml
@@ -47,6 +54,13 @@ cd finetune/out/socrates-qwen2.5-3b && ollama create socrates-ft -f Modelfile
 socrates eval --engine heuristic --split test --out reports/eval
 socrates eval --engine llm --model qwen2.5:3b --split test --out reports/eval        # base model
 socrates eval --engine llm --model socrates-ft --split test --out reports/eval       # fine-tuned
+```
+
+Then compare them in one table with paired-bootstrap 95% confidence intervals:
+
+```bash
+socrates compare reports/eval/heuristic_test.json reports/eval/ollama_qwen2.5_3b_test.json \
+                 reports/eval/ollama_socrates-ft_test.json
 ```
 
 Compare on the **test split only**, with the same quantisation and hardware. Look beyond accuracy:

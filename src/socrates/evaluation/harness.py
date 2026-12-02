@@ -24,7 +24,7 @@ from ..models import Severity
 from ..pipeline import Pipeline
 from ..soar.catalog import CATALOG
 from ..tenancy import AutoApprovalRule, TenantConfig, TenantContext
-from .dataset import generate
+from .dataset import generate, load_labeled
 from .metrics import compute
 
 EVAL_TENANT = TenantConfig(
@@ -38,8 +38,9 @@ EVAL_TENANT = TenantConfig(
 
 def run_eval(engine: str = "heuristic", provider: Provider | None = None, out_dir: Path | None = None,
              split: str = "test", samples: int = 1, limit: int | None = None,
-             per_template: int = 6, seed: int = 7) -> dict[str, Any]:
-    items = [x for x in generate(per_template, seed) if split == "all" or x.split == split]
+             per_template: int = 6, seed: int = 7, dataset: Path | None = None) -> dict[str, Any]:
+    source = load_labeled(dataset) if dataset else generate(per_template, seed)
+    items = [x for x in source if split == "all" or x.split == split]
     if limit:
         items = items[:limit]
     with tempfile.TemporaryDirectory() as tmp:
@@ -75,12 +76,15 @@ def run_eval(engine: str = "heuristic", provider: Provider | None = None, out_di
             })
     metrics = compute(rows)
     report = {"socrates_version": __version__, "engine": pipe.agent.engine_name, "split": split,
+              "dataset": str(dataset) if dataset else "synthetic",
               "samples": samples, "seed": seed, "per_template": per_template,
               "retrieval": pipe.retriever.mode if pipe.retriever else "n/a",
               "generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "metrics": metrics}
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
         tag = str(report["engine"]).replace(":", "_").replace("/", "_")
+        if dataset:
+            tag += "_" + Path(dataset).stem
         (out_dir / f"{tag}_{split}.json").write_text(json.dumps(report, indent=2))
         (out_dir / f"{tag}_{split}_predictions.jsonl").write_text(
             "\n".join(json.dumps(r) for r in rows) + "\n")

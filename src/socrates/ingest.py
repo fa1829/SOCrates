@@ -14,8 +14,11 @@ fatal, because live exports are messy. Every record keeps its original form in
 """
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
+import re
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,9 +60,22 @@ def _maybe_json(value: Any) -> Any:
     return value
 
 
+def _read_csv(text: str) -> list[dict[str, Any]]:
+    """Log Analytics / Sentinel 'Export to CSV'. Headers look like 'TimeGenerated [UTC]';
+    JSON columns (Entities, ExtendedProperties) arrive as strings and are decoded later."""
+    rows = []
+    for row in csv.DictReader(io.StringIO(text)):
+        clean = {re.sub(r"\s*\[(?:UTC|Local Time)\]$", "", (k or "").strip()): v for k, v in row.items()}
+        if any(v not in (None, "") for v in clean.values()):
+            rows.append(clean)
+    return rows
+
+
 def read_records(path: str | Path) -> list[dict[str, Any]]:
-    """Read JSON-lines or a JSON array; skip corrupt lines."""
-    text = Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    """Read JSON-lines, a JSON array, or a Sentinel/Log Analytics CSV export; skip corrupt lines."""
+    text = Path(path).read_text(encoding="utf-8-sig", errors="replace").strip()
+    if Path(path).suffix.lower() == ".csv":
+        return _read_csv(text)
     if text.startswith("["):
         try:
             data = json.loads(text)

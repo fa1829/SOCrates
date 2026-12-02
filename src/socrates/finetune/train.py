@@ -114,13 +114,15 @@ def main(argv: list[str] | None = None) -> int:
         if tok.pad_token is None:
             tok.pad_token = tok.eos_token
         quantised = torch.cuda.is_available() and cfg.get("load_in_4bit", True)
-        kwargs: dict[str, Any] = {"dtype": torch.bfloat16 if torch.cuda.is_available() else torch.float32}
+        # T4 / V100 (Colab free tier) have no bf16 support: use fp16 there, bf16 on Ampere and newer.
+        half = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else torch.float16
+        kwargs: dict[str, Any] = {"dtype": half if torch.cuda.is_available() else torch.float32}
         if quantised:
             from transformers import BitsAndBytesConfig
 
             kwargs["quantization_config"] = BitsAndBytesConfig(
                 load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-                bnb_4bit_compute_dtype=torch.bfloat16)
+                bnb_4bit_compute_dtype=half)
             kwargs["device_map"] = "auto"
         model = AutoModelForCausalLM.from_pretrained(cfg["base_model"], **kwargs)
         if quantised:
@@ -144,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
           f"trainable params {trainable:,} / {total:,} ({100 * trainable / total:.2f}%) | 4-bit={quantised}")
 
     t = cfg.get("training", {})
+    gpu = torch.cuda.is_available() and not args.smoke
+    bf16 = gpu and torch.cuda.is_bf16_supported()
     targs = TrainingArguments(
         output_dir=str(out_dir),
         num_train_epochs=1 if args.smoke else t.get("epochs", 2),
@@ -157,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         logging_steps=1 if args.smoke else 10,
         eval_strategy="steps", eval_steps=3 if args.smoke else t.get("eval_steps", 50),
         save_strategy="no" if args.smoke else "steps", save_steps=t.get("eval_steps", 50),
-        bf16=torch.cuda.is_available() and not args.smoke, gradient_checkpointing=quantised,
+        bf16=bf16, fp16=gpu and not bf16, gradient_checkpointing=quantised,
         report_to=[], seed=cfg.get("seed", 42), remove_unused_columns=False, use_cpu=args.smoke,
     )
     trainer = Trainer(model=model, args=targs, train_dataset=train_ds, eval_dataset=val_ds,

@@ -18,6 +18,11 @@ harness and fine-tuning pipeline. See the "What changed since v1" table in the R
   duplicate suppression.
 - Per-tenant hash-chained audit log; SLA clock; Prometheus metrics; FastAPI with per-tenant keys; analyst console.
 - 168-item labelled set split by template; metrics for quality, trust and safety; committed rule baseline.
+- Real-data workflow: Sentinel CSV export ingest, `socrates label` (resumable, split by alert type),
+  `socrates eval --dataset`, `finetune build-dataset --extra` (train split only).
+- `socrates compare`: paired-bootstrap 95% confidence intervals between evaluation runs.
+- Colab notebook trains, converts, serves base and fine-tuned models with Ollama and prints the comparison;
+  fp16 fallback for GPUs without bf16 (Colab T4).
 - QLoRA SFT dataset builder, trainer (assistant-only loss, CPU smoke mode), export to GGUF/Ollama, Colab notebook.
 - Fixed during development: prompt fence could be closed from alert text; retrieval query leaked unmasked category
   text; IETF documentation ranges were treated as internal addresses.

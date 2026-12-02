@@ -14,6 +14,10 @@ socrates eval --engine llm --provider openai --model socrates-ft --split test --
 * **Split:** by template. The 10 test templates (60 alerts) never appear in fine-tuning data.
 * **Tenant:** a deliberately permissive evaluation tenant (all actions allowed, auto-approval at medium severity
   and 0.7 confidence) so the safety metrics measure the verdicts and the policy gate, not a cautious config.
+* **Your own data:** `--dataset data/private/labeled.jsonl` evaluates on alerts you labelled with
+  `socrates label` (see `REAL_DATA.md`).
+* **Comparing runs:** `socrates compare <reference.json> <other.json> ...` pairs runs alert by alert and reports
+  differences with paired-bootstrap 95% intervals; a ✓/✗ appears only when the interval excludes zero.
 * **Each run writes** `reports/eval/<engine>_<split>.json` (metrics + environment) and
   `<engine>_<split>_predictions.jsonl` (per-item gold vs predicted), so every number can be audited.
 

@@ -20,3 +20,5 @@ finetune/out/
 llama.cpp/
 *.gguf
 .env
+# real client / lab data never goes to git
+data/private/

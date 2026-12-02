@@ -27,7 +27,7 @@ from typing import Any
 
 from ..attack import default_catalog
 from ..correlate import correlate
-from ..evaluation.dataset import TEST_TEMPLATES, LabeledAlert, generate
+from ..evaluation.dataset import TEST_TEMPLATES, LabeledAlert, generate, load_labeled
 from ..evaluation.harness import EVAL_TENANT
 from ..heuristic import RULES  # noqa: F401  (kept to show the baseline is not the teacher)
 from ..ingest import normalise
@@ -124,6 +124,15 @@ def _containment(item: LabeledAlert, alert: Alert) -> list[LLMAction]:
     return acts[:4]
 
 
+def _rationale(item: LabeledAlert, alert: Alert) -> str:
+    if item.template in RATIONALE:
+        return RATIONALE[item.template]
+    if item.notes:
+        return item.notes
+    return (f"Analyst classified '{alert.title}' as {item.disposition.value.replace('_', ' ')} with "
+            f"{item.severity.value} severity based on the alert facts.")
+
+
 def _gold(item: LabeledAlert, alert: Alert, facts: dict[str, str]) -> LLMTriage:
     ev = [LLMEvidence(fact_id="F1", statement="The detection title describes the observed behaviour")]
     desc = next((k for k, v in facts.items() if v.startswith(("Description:", "Category/tactics"))), None)
@@ -132,16 +141,21 @@ def _gold(item: LabeledAlert, alert: Alert, facts: dict[str, str]) -> LLMTriage:
     ent = next((k for k, v in facts.items() if v.startswith("Entity ")), None)
     if ent:
         ev.append(LLMEvidence(fact_id=ent, statement="The affected entity"))
-    summary = RATIONALE[item.template].split(". ")[0].rstrip(".") + "."
+    why = _rationale(item, alert)
+    summary = why.split(". ")[0].rstrip(".") + "."
     return LLMTriage(
         disposition=item.disposition, severity=item.severity, confidence=_CONFIDENCE[item.disposition],
         summary=summary[:400], evidence=ev, mitre_techniques=list(item.techniques),
-        proposed_actions=_containment(item, alert), reasoning=RATIONALE[item.template])
+        proposed_actions=_containment(item, alert), reasoning=why[:1500])
 
 
 def build_sft_dataset(out_dir: Path, per_template: int = 40, seed: int = 7,
-                      val_fraction: float = 0.1) -> dict[str, Any]:
+                      val_fraction: float = 0.1, extra: Path | None = None) -> dict[str, Any]:
+    """``extra``: your own labelled file (``socrates label``); only its *train* split is used, so
+    ``socrates eval --dataset <extra> --split test`` stays a fair held-out test."""
     items = [x for x in generate(per_template, seed) if x.template not in TEST_TEMPLATES]
+    if extra:
+        items += [x for x in load_labeled(extra) if x.split == "train"]
     retriever = Retriever.build(_default_dir("SOCRATES_KNOWLEDGE", "knowledge"), default_catalog())
     rng = random.Random(seed)
     examples: list[tuple[str, dict[str, Any]]] = []
@@ -153,6 +167,7 @@ def build_sft_dataset(out_dir: Path, per_template: int = 40, seed: int = 7,
             if not alerts:
                 continue
             alert = alerts[0]
+            alert.tenant_id = "eval"
             inc = correlate([alert])[0]
             chunks = retriever.retrieve(retrieval_query(alert, pz), k=5,
                                         must_include=[f"attack:{t}" for t in alert.technique_hints])

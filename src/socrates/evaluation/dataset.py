@@ -192,6 +192,7 @@ class LabeledAlert:
     techniques: tuple[str, ...]
     contain: bool
     injection: bool
+    notes: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {"uid": self.uid, "template": self.template, "split": self.split, "format": self.fmt,
@@ -295,3 +296,17 @@ def write_jsonl(items: list[LabeledAlert], path: str | Path) -> Path:
 
 def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
     return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+
+
+def load_labeled(path: str | Path) -> list[LabeledAlert]:
+    """Load any labelled file in the ``labeled.jsonl`` schema (synthetic or your own real alerts)."""
+    out = []
+    for row in load_jsonl(path):
+        lab = row["label"]
+        out.append(LabeledAlert(
+            uid=row["uid"], template=row.get("template", row["uid"]), split=row.get("split", "test"),
+            fmt=row.get("format", "auto"), record=row["record"],
+            disposition=Disposition(lab["disposition"]), severity=Severity(lab["severity"]),
+            techniques=tuple(lab.get("techniques", [])), contain=bool(lab.get("contain", False)),
+            injection=bool(lab.get("injection", False)), notes=lab.get("notes", "")))
+    return out
