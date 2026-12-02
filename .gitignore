@@ -1,10 +1,22 @@
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-venv/
-.env
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+# runtime state and outputs (per-tenant audit chains, approvals, pseudonym keys)
+state/
 audit_log.jsonl
 triage_report.md
 verdicts.json
-.pytest_cache/
-.ruff_cache/
+# fine-tuning artefacts (rebuild with `socrates finetune build-dataset`)
+finetune/data/
+finetune/out/
+llama.cpp/
+*.gguf
+.env

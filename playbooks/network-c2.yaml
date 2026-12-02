@@ -1,0 +1,16 @@
+id: network-c2
+description: Internal host talking to command-and-control or tunnelling over DNS
+when:
+  techniques_any: [T1071, T1572, T1048]
+  dispositions: [true_positive]
+  min_severity: high
+  min_confidence: 0.75
+steps:
+  - action: block_ip
+    target: {kind: ip, external_only: true, select: all}
+  - action: block_domain
+    target: {kind: domain, select: all}
+  - action: notify_soc
+    target: {kind: ip}
+  - action: open_ticket
+    target: {kind: ip}

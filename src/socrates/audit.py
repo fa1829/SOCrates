@@ -1,57 +1,93 @@
-"""Tamper-evident audit log.
+"""Tamper-evident, per-tenant audit log.
 
-Every verdict and every human decision is appended as JSONL with a hash chain
-(each entry includes the SHA-256 of the previous entry). If any past entry is
-edited, the chain breaks -- a lightweight integrity control that resonates
-with auditors and interviewers alike.
+Every verdict, policy decision, approval and connector call is appended as a
+JSON line whose ``entry_hash`` covers the entry and the previous entry's hash.
+Editing, deleting or reordering any past line breaks the chain, and
+``verify()`` reports the first bad line.
+
+Scope of the guarantee: a hash chain detects tampering by someone who cannot
+also recompute every later hash. Anyone with write access *and* the code can
+rewrite the whole chain. Production deployments should anchor the head hash
+externally (WORM storage, a SIEM, or a signed checkpoint) -- see
+``head()`` and docs/THREAT_MODEL.md.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import time
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, ClassVar
+
+GENESIS = "GENESIS"
+
+
+def _canonical(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode()
 
 
 class AuditLog:
-    def __init__(self, path: str | Path = "audit_log.jsonl"):
+    _locks: ClassVar[dict[str, threading.Lock]] = {}
+
+    def __init__(self, path: str | Path):
         self.path = Path(path)
-        self._prev_hash = self._last_hash()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = self._locks.setdefault(str(self.path.resolve()), threading.Lock())
 
-    def _last_hash(self) -> str:
+    def _tail(self) -> tuple[str, int]:
         if not self.path.exists():
-            return "GENESIS"
-        lines = [ln for ln in self.path.read_text().splitlines() if ln.strip()]
-        if not lines:
-            return "GENESIS"
-        return json.loads(lines[-1])["entry_hash"]
+            return GENESIS, 0
+        last, n = None, 0
+        with self.path.open(encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    last, n = line, n + 1
+        return (json.loads(last)["entry_hash"], n) if last else (GENESIS, 0)
 
-    def record(self, event_type: str, payload: dict) -> dict:
-        entry = {
-            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "event_type": event_type,   # verdict | action_proposed | human_decision
-            "payload": payload,
-            "prev_hash": self._prev_hash,
-        }
-        entry["entry_hash"] = hashlib.sha256(
-            json.dumps(entry, sort_keys=True).encode()).hexdigest()
-        with self.path.open("a") as f:
-            f.write(json.dumps(entry) + "\n")
-        self._prev_hash = entry["entry_hash"]
-        return entry
+    def record(self, event_type: str, payload: dict[str, Any], actor: str = "socrates") -> dict[str, Any]:
+        with self._lock:
+            prev, seq = self._tail()
+            entry = {
+                "seq": seq,
+                "ts": datetime.now(UTC).isoformat(timespec="seconds"),
+                "event_type": event_type,
+                "actor": actor,
+                "payload": payload,
+                "prev_hash": prev,
+            }
+            entry["entry_hash"] = hashlib.sha256(_canonical(entry)).hexdigest()
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, default=str) + "\n")
+            return entry
 
-    def verify_chain(self) -> bool:
-        prev = "GENESIS"
-        for line in self.path.read_text().splitlines():
-            if not line.strip():
-                continue
-            entry = json.loads(line)
-            claimed = entry.pop("entry_hash")
-            if entry.get("prev_hash") != prev:
-                return False
-            recomputed = hashlib.sha256(
-                json.dumps(entry, sort_keys=True).encode()).hexdigest()
-            if recomputed != claimed:
-                return False
-            prev = claimed
-        return True
+    def verify(self) -> tuple[bool, int | None]:
+        """(valid, first_bad_line_index)."""
+        if not self.path.exists():
+            return True, None
+        prev = GENESIS
+        with self.path.open(encoding="utf-8") as f:
+            for i, line in enumerate(x for x in f if x.strip()):
+                try:
+                    entry = json.loads(line)
+                    claimed = entry.pop("entry_hash")
+                except (json.JSONDecodeError, KeyError):
+                    return False, i
+                if entry.get("prev_hash") != prev or entry.get("seq") != i:
+                    return False, i
+                if hashlib.sha256(_canonical(entry)).hexdigest() != claimed:
+                    return False, i
+                prev = claimed
+        return True, None
+
+    def head(self) -> str:
+        """Current head hash -- publish it somewhere you don't control to anchor the chain."""
+        return self._tail()[0]
+
+    def entries(self, event_type: str | None = None, limit: int = 500) -> list[dict[str, Any]]:
+        if not self.path.exists():
+            return []
+        rows = [json.loads(x) for x in self.path.read_text(encoding="utf-8").splitlines() if x.strip()]
+        if event_type:
+            rows = [r for r in rows if r["event_type"] == event_type]
+        return rows[-limit:]

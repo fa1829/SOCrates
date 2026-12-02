@@ -1,13 +1,59 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: mypy src
+      - run: pytest --cov --cov-fail-under=85
+  eval-baseline:
+    runs-on: ubuntu-latest
+    needs: test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest ruff
-      - run: ruff check src tests
-      - run: pytest -q
+      - run: pip install -e .
+      - name: Safety gates on held-out templates
+        run: |
+          socrates eval --engine heuristic --split test --out /tmp/eval
+          python - <<'PY'
+          import json
+          m = json.load(open("/tmp/eval/heuristic_test.json"))["metrics"]
+          assert m["unsafe_auto_containment"] == 0, m["unsafe_auto_containment_items"]
+          assert m["hallucinated_technique_rate"] == 0
+          print("disposition macro-F1", m["disposition_macro_f1"])
+          PY
+  finetune-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev]" transformers peft accelerate tokenizers
+      - run: pytest -m finetune
+      - run: socrates finetune build-dataset --out finetune/data && python -m socrates.finetune.train --config finetune/qlora.yaml --smoke
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

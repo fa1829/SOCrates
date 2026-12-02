@@ -1,0 +1,19 @@
+# Example tenant: a retail client that pre-authorised more automatic containment.
+id: northwind-retail
+name: Northwind Retail (example)
+pseudonym_key_env: SOCRATES_KEY_NORTHWIND
+execution_mode: simulate
+two_person_rule: false
+min_agreement: 0.6
+allowed_actions: [open_ticket, notify_soc, notify_client, block_ip, block_domain, block_file_hash,
+                  revoke_user_sessions, isolate_host]
+auto_approve:
+  block_ip: {min_severity: medium, min_confidence: 0.7, max_per_hour: 50}
+  block_domain: {min_severity: medium, min_confidence: 0.7, max_per_hour: 50}
+  block_file_hash: {min_severity: medium, min_confidence: 0.75, max_per_hour: 50}
+  revoke_user_sessions: {min_severity: high, min_confidence: 0.8, max_per_hour: 10}
+  isolate_host: {min_severity: high, min_confidence: 0.85, max_per_hour: 3}
+critical_assets: ["pos-hq-*", "dc*"]
+privileged_users: ["*admin*"]
+contacts:
+  - {role: "Store operations IT", channel: "email"}

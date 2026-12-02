@@ -1,0 +1,14 @@
+id: phishing
+description: Block phishing infrastructure and open a case
+when:
+  techniques_any: [T1566]
+  dispositions: [true_positive]
+  min_severity: medium
+  min_confidence: 0.7
+steps:
+  - action: block_domain
+    target: {kind: domain, select: all}
+  - action: block_domain
+    target: {kind: url, select: all}
+  - action: open_ticket
+    target: {kind: mailbox}

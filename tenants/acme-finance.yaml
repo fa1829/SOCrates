@@ -1,0 +1,34 @@
+# Example tenant: a regulated financial client with a conservative risk appetite.
+id: acme-finance
+name: ACME Financial (example)
+pseudonym_key_env: SOCRATES_KEY_ACME_FINANCE
+execution_mode: simulate          # simulate | live
+two_person_rule: true             # high-risk actions need two different analysts
+min_agreement: 0.67
+approval_ttl_minutes: 120
+allowed_actions: [open_ticket, notify_soc, notify_client, block_ip, block_domain, block_file_hash,
+                  revoke_user_sessions, isolate_host, disable_user]
+auto_approve:                     # everything else needs a human
+  block_ip: {min_severity: medium, min_confidence: 0.8, max_per_hour: 20}
+  block_file_hash: {min_severity: high, min_confidence: 0.85, max_per_hour: 20}
+  revoke_user_sessions: {min_severity: high, min_confidence: 0.85, max_per_hour: 5}
+critical_assets: ["dc*", "*-sql-*", "swift-*"]
+privileged_users: ["*admin*", "svc-*", "ceo@*", "cfo@*"]
+sla:
+  critical: {acknowledge: 15, respond: 60}
+  high: {acknowledge: 30, respond: 120}
+  medium: {acknowledge: 120, respond: 480}
+  low: {acknowledge: 480, respond: 2880}
+  informational: {acknowledge: 1440, respond: 10080}
+connectors:                       # all mock until credentials are configured
+  isolate_host: mock
+  block_ip: mock
+  revoke_user_sessions: mock
+connector_settings:
+  defender: {tenant_id_env: ACME_AAD_TENANT_ID, client_id_env: ACME_MDE_CLIENT_ID,
+             client_secret_env: ACME_MDE_CLIENT_SECRET, isolation_type: Selective}
+  graph: {tenant_id_env: ACME_AAD_TENANT_ID, client_id_env: ACME_GRAPH_CLIENT_ID,
+          client_secret_env: ACME_GRAPH_CLIENT_SECRET}
+contacts:
+  - {role: "Client security manager", channel: "phone + email"}
+  - {role: "Client IT on-call", channel: "pager"}

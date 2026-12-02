@@ -1,2 +1,2 @@
-"""SOCrates -- an explainable, autonomous SOC triage agent."""
-__version__ = "0.1.0"
+"""SOCrates -- explainable, privacy-preserving local-LLM triage and SOAR for MSSPs."""
+__version__ = "2.0.0"
