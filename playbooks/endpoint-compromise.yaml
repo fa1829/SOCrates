@@ -1,0 +1,18 @@
+id: endpoint-compromise
+description: Isolate an endpoint showing credential theft, ransomware or C2 behaviour
+when:
+  techniques_any: [T1003, T1486, T1490, T1059.001, T1071, T1055]
+  dispositions: [true_positive]
+  min_severity: high
+  min_confidence: 0.8
+steps:
+  - action: isolate_host
+    target: {kind: host}
+  - action: block_file_hash
+    target: {kind: file_hash, select: all}
+  - action: notify_soc
+    target: {kind: host}
+  - action: notify_client
+    target: {kind: host}
+  - action: open_ticket
+    target: {kind: host}

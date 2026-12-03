@@ -1,0 +1,16 @@
+id: identity-compromise
+description: Contain a likely account takeover (spray/stuffing/MFA fatigue/valid-account abuse)
+when:
+  techniques_any: [T1110, T1078, T1621, T1528, T1539]
+  dispositions: [true_positive]
+  min_severity: high
+  min_confidence: 0.75
+steps:
+  - action: revoke_user_sessions
+    target: {kind: user, select: all}
+  - action: block_ip
+    target: {kind: ip, external_only: true}
+  - action: notify_client
+    target: {kind: user}
+  - action: open_ticket
+    target: {kind: user}

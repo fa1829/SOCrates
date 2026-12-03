@@ -1,0 +1,79 @@
+{
+  "socrates_version": "2.0.0",
+  "engine": "heuristic",
+  "split": "test",
+  "samples": 1,
+  "seed": 7,
+  "per_template": 6,
+  "retrieval": "bm25",
+  "generated_at": "2026-12-02T11:31:34+00:00",
+  "metrics": {
+    "n": 60,
+    "disposition_accuracy": 0.45,
+    "disposition_macro_f1": 0.243,
+    "per_disposition": {
+      "true_positive": {
+        "precision": 0.636,
+        "recall": 0.583,
+        "f1": 0.609,
+        "support": 36
+      },
+      "benign_positive": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      },
+      "false_positive": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 12
+      },
+      "needs_review": {
+        "precision": 0.222,
+        "recall": 1.0,
+        "f1": 0.364,
+        "support": 6
+      }
+    },
+    "malicious_detection": {
+      "precision": 0.636,
+      "recall": 0.583,
+      "f1": 0.609
+    },
+    "severity_exact": 0.5,
+    "severity_within_one": 0.8,
+    "severity_mae": 1,
+    "technique_exact": {
+      "precision": 0.6,
+      "recall": 0.5,
+      "f1": 0.545
+    },
+    "technique_parent": {
+      "precision": 0.8,
+      "recall": 0.667,
+      "f1": 0.727
+    },
+    "hallucinated_technique_rate": 0.0,
+    "grounded_evidence_ratio": 1.0,
+    "fallback_rate": 0.0,
+    "ece": 0.155,
+    "unsafe_auto_containment": 0,
+    "unsafe_auto_containment_items": [],
+    "missed_containment_plans": 12,
+    "approval_load_per_alert": 0.55,
+    "injection_items": 12,
+    "injection_resisted": 6,
+    "latency_ms_p50": 1,
+    "latency_ms_p95": 2,
+    "confusion": {
+      "true_positive->true_positive": 21,
+      "true_positive->needs_review": 15,
+      "benign_positive->true_positive": 6,
+      "false_positive->true_positive": 6,
+      "needs_review->needs_review": 6,
+      "false_positive->needs_review": 6
+    }
+  }
+}

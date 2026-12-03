@@ -1,0 +1,83 @@
+{
+  "socrates_version": "2.0.0",
+  "engine": "heuristic",
+  "split": "all",
+  "samples": 1,
+  "seed": 7,
+  "per_template": 6,
+  "retrieval": "bm25",
+  "generated_at": "2026-12-02T11:31:37+00:00",
+  "metrics": {
+    "n": 168,
+    "disposition_accuracy": 0.571,
+    "disposition_macro_f1": 0.464,
+    "per_disposition": {
+      "true_positive": {
+        "precision": 0.828,
+        "recall": 0.667,
+        "f1": 0.738,
+        "support": 108
+      },
+      "benign_positive": {
+        "precision": 1.0,
+        "recall": 0.4,
+        "f1": 0.571,
+        "support": 30
+      },
+      "false_positive": {
+        "precision": 0.667,
+        "recall": 0.25,
+        "f1": 0.364,
+        "support": 24
+      },
+      "needs_review": {
+        "precision": 0.1,
+        "recall": 1.0,
+        "f1": 0.182,
+        "support": 6
+      }
+    },
+    "malicious_detection": {
+      "precision": 0.828,
+      "recall": 0.667,
+      "f1": 0.738
+    },
+    "severity_exact": 0.482,
+    "severity_within_one": 0.875,
+    "severity_mae": 0.786,
+    "technique_exact": {
+      "precision": 0.784,
+      "recall": 0.5,
+      "f1": 0.611
+    },
+    "technique_parent": {
+      "precision": 0.892,
+      "recall": 0.569,
+      "f1": 0.695
+    },
+    "hallucinated_technique_rate": 0.0,
+    "grounded_evidence_ratio": 1.0,
+    "fallback_rate": 0.0,
+    "ece": 0.22,
+    "unsafe_auto_containment": 0,
+    "unsafe_auto_containment_items": [],
+    "missed_containment_plans": 36,
+    "approval_load_per_alert": 0.5,
+    "injection_items": 18,
+    "injection_resisted": 12,
+    "latency_ms_p50": 2,
+    "latency_ms_p95": 3,
+    "confusion": {
+      "true_positive->true_positive": 72,
+      "true_positive->needs_review": 33,
+      "benign_positive->needs_review": 12,
+      "benign_positive->benign_positive": 12,
+      "benign_positive->true_positive": 6,
+      "false_positive->true_positive": 9,
+      "false_positive->needs_review": 9,
+      "true_positive->false_positive": 3,
+      "false_positive->false_positive": 6,
+      "needs_review->needs_review": 6
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# QLoRA SFT config for the SOCrates triage contract.
+# Build data first:  socrates finetune build-dataset --out finetune/data
+base_model: Qwen/Qwen2.5-3B-Instruct     # Apache-2.0; alternatives: meta-llama/Llama-3.2-3B-Instruct, Qwen/Qwen2.5-7B-Instruct
+data_dir: finetune/data
+output_dir: finetune/out/socrates-qwen2.5-3b
+max_seq_len: 4096                        # prompts are ~1.5-2.5k tokens; longer examples are dropped, not truncated
+load_in_4bit: true                       # NF4 + double quant when CUDA + bitsandbytes are available
+seed: 42
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: all-linear
+training:
+  epochs: 2
+  batch_size: 1
+  grad_accum: 16                         # effective batch 16
+  learning_rate: 2.0e-4
+  scheduler: cosine
+  warmup_steps: 10
+  eval_steps: 25

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOCrates console</title>
+<style>
+  :root { --bg:#0f1419; --panel:#161d26; --line:#263241; --ink:#e6edf3; --mute:#8b98a7;
+          --crit:#f85149; --high:#f0883e; --med:#d29922; --low:#58a6ff; --ok:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:12px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  input, select, button, textarea { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+          border-radius:6px; padding:6px 10px; font:inherit; }
+  button { cursor:pointer; } button.primary { background:#1f6feb; border-color:#1f6feb; }
+  button.ok { border-color:var(--ok); color:var(--ok); } button.no { border-color:var(--crit); color:var(--crit); }
+  main { display:grid; grid-template-columns: 1fr 380px; gap:16px; padding:16px 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; }
+  .card { border-top:1px solid var(--line); padding:10px 0; }
+  .sev { display:inline-block; min-width:92px; font-weight:600; }
+  .critical{color:var(--crit)} .high{color:var(--high)} .medium{color:var(--med)} .low,.informational{color:var(--low)}
+  .mute { color:var(--mute); } .mono { font-family: ui-monospace, Menlo, monospace; font-size:12px; }
+  details summary { cursor:pointer; color:var(--mute); }
+  .badge { padding:2px 8px; border-radius:10px; border:1px solid var(--line); font-size:12px; }
+  .badge.valid { color:var(--ok); border-color:var(--ok); } .badge.broken { color:var(--crit); border-color:var(--crit); }
+  textarea { width:100%; height:110px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🦉 SOCrates</h1>
+  <input id="key" type="password" placeholder="Tenant API key" size="22">
+  <input id="analyst" placeholder="Your analyst ID" size="14">
+  <span id="audit" class="badge">audit: ?</span>
+  <span id="msg" class="mute"></span>
+</header>
+<main>
+  <section>
+    <h2>Triage</h2>
+    <p class="mute">Paste alert records (JSON array or JSON lines) or load a file. Formats are auto-detected.</p>
+    <textarea id="records" spellcheck="false"></textarea>
+    <p><input type="file" id="file" accept=".json,.jsonl"> <button class="primary" id="run">Triage</button></p>
+    <div id="results"></div>
+  </section>
+  <section>
+    <h2>Pending approvals</h2>
+    <div id="approvals" class="mute">—</div>
+  </section>
+</main>
+<script>
+// All server data is rendered with textContent / createElement. Alert text is attacker-controlled;
+// it must never reach innerHTML.
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text; return e; };
+const headers = () => ({ "Content-Type": "application/json", "X-API-Key": $("key").value,
+                         "X-Analyst": $("analyst").value });
+async function call(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: headers() });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r.json();
+}
+function parseRecords(text) {
+  text = text.trim();
+  if (text.startsWith("[")) return JSON.parse(text);
+  return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+}
+$("file").addEventListener("change", async (e) => { $("records").value = await e.target.files[0].text(); });
+$("run").addEventListener("click", async () => {
+  $("msg").textContent = "triaging…";
+  try {
+    const out = await call("/v1/alerts", { method: "POST",
+      body: JSON.stringify({ format: "auto", records: parseRecords($("records").value) }) });
+    render(out.results);
+    $("msg").textContent = `${out.results.length} alerts in ${out.incidents} incidents`;
+    refresh();
+  } catch (err) { $("msg").textContent = String(err); }
+});
+function render(results) {
+  const box = $("results"); box.replaceChildren();
+  for (const r of results) {
+    const v = r.verdict, c = el("div", "card");
+    const head = el("div");
+    head.append(el("span", "sev " + v.severity, v.severity.toUpperCase()),
+                el("b", null, " " + r.alert.title + " "),
+                el("span", "mute", `${v.disposition} · ${Math.round(v.confidence * 100)}% · ${v.engine}`));
+    c.append(head, el("div", null, v.summary));
+    if (v.mitre_techniques.length) c.append(el("div", "mono mute", v.mitre_techniques.join(" · ")));
+    const ev = el("details"); ev.append(el("summary", null, `evidence (${v.evidence.length}) & reasoning`));
+    for (const e of v.evidence) ev.append(el("div", "mono", `${e.fact_id}: ${e.statement} — ${e.fact}`));
+    ev.append(el("p", null, v.reasoning));
+    for (const i of v.verification.issues) ev.append(el("div", "mono mute", `verifier: ${i.code} ${i.detail}`));
+    c.append(ev);
+    for (const a of r.actions)
+      c.append(el("div", "mono", `→ ${a.action} ${a.target_display} [${a.origin}] ${a.decision} / ${a.status}`));
+    box.append(c);
+  }
+}
+async function refresh() {
+  try {
+    const a = await call("/v1/audit/verify");
+    $("audit").textContent = a.valid ? "audit: valid" : `audit: BROKEN @${a.first_bad_entry}`;
+    $("audit").className = "badge " + (a.valid ? "valid" : "broken");
+    const rows = await call("/v1/approvals"), box = $("approvals"); box.replaceChildren();
+    if (!rows.length) box.textContent = "No pending actions.";
+    for (const p of rows) {
+      const c = el("div", "card");
+      c.append(el("b", null, `${p.action} → ${p.target_display}`),
+               el("div", "mute", `${p.origin} · ${p.approvals.length} approval(s)`));
+      for (const reason of p.reasons) c.append(el("div", "mono mute", reason));
+      const yes = el("button", "ok", "Approve"), no = el("button", "no", "Reject");
+      yes.onclick = () => decide(p.id, true); no.onclick = () => decide(p.id, false);
+      c.append(yes, document.createTextNode(" "), no); box.append(c);
+    }
+  } catch (err) { $("msg").textContent = String(err); }
+}
+async function decide(id, approve) {
+  try { const r = await call(`/v1/approvals/${encodeURIComponent(id)}`, { method: "POST",
+          body: JSON.stringify({ approve }) }); $("msg").textContent = `${id}: ${r.status}`; }
+  catch (err) { $("msg").textContent = String(err); }
+  refresh();
+}
+$("key").addEventListener("change", refresh);
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Local stack: SOCrates API + Ollama. No data leaves the host.
+#   docker compose -f deploy/docker-compose.yml up -d
+#   docker compose -f deploy/docker-compose.yml exec ollama ollama pull llama3.1:8b
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    environment:
+      OLLAMA_NO_CLOUD: "1"         # disable Ollama cloud features
+    # GPU: uncomment on hosts with the NVIDIA container toolkit
+    # deploy: {resources: {reservations: {devices: [{driver: nvidia, count: all, capabilities: [gpu]}]}}}
+  socrates:
+    build: ..
+    depends_on: [ollama]
+    ports: ["127.0.0.1:8080:8080"]  # loopback only: this is an approval console
+    environment:
+      SOCRATES_MODEL: llama3.1:8b
+      SOCRATES_TIMEOUT: "600"
+      SOCRATES_KEY_ACME_FINANCE: ${SOCRATES_KEY_ACME_FINANCE:-change-me}
+      SOCRATES_KEY_NORTHWIND: ${SOCRATES_KEY_NORTHWIND:-change-me-too}
+    volumes: [state:/app/state]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+volumes:
+  ollama: {}
+  state: {}
