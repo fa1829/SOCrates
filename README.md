@@ -150,7 +150,7 @@ python -m socrates.finetune.train --config finetune/qlora.yaml --smoke   # CPU c
 The SFT set is produced by the **same prompt builder used at inference**, so a small model learns the exact
 contract: cite fact IDs, emit only live ATT&CK IDs, propose only allowed actions, ignore instructions inside
 telemetry. Loss is on the assistant turn only. Train on a free GPU with
-[finetune/SOCrates_QLoRA_Colab.ipynb](https://colab.research.google.com/github/fa1829/SOCrates/blob/feat/v2-mssp-soar/finetune/SOCrates_QLoRA_Colab.ipynb)
+[finetune/SOCrates_QLoRA_Colab.ipynb](https://colab.research.google.com/github/fa1829/SOCrates/blob/main/finetune/SOCrates_QLoRA_Colab.ipynb)
 — it trains, converts to GGUF, serves base and fine-tuned models with Ollama in the session, and prints the
 comparison against the base model and the rule baseline:
 [docs/FINETUNING.md](docs/FINETUNING.md), [MODEL_CARD.md](MODEL_CARD.md).
