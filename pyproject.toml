@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "socrates"
-version = "2.0.0"
+version = "2.1.0"
 description = "Explainable, privacy-preserving local-LLM alert triage and SOAR for MSSPs"
 readme = "README.md"
 license = "MIT"
@@ -42,6 +42,7 @@ packages = ["src/socrates"]
 [tool.hatch.build.targets.wheel.force-include]
 "knowledge" = "socrates/_bundled/knowledge"
 "playbooks" = "socrates/_bundled/playbooks"
+"tenants" = "socrates/_bundled/tenants"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

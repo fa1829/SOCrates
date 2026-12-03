@@ -90,10 +90,14 @@ class Pseudonymizer:
         for rx in _SECRETS:
             text = rx.sub(lambda m: (m.group(1) + " " if m.lastindex else "") + "[REDACTED_SECRET]", text)
         # Known entities first, longest value first so "jdoe@x.com" wins over "jdoe".
-        for e in sorted(known or [], key=lambda e: len(e.value), reverse=True):
-            if e.kind == EntityKind.file_hash or len(e.value) < 3:
+        # Short forms too: "WS-JDOE-01" for host ws-jdoe-01.contoso.com and "jdoe" for
+        # jdoe@contoso.com appear in free text (found via the workbench's side-by-side view).
+        forms = [(v, e) for e in (known or []) if e.kind != EntityKind.file_hash for v in _forms(e)]
+        for value, e in sorted(forms, key=lambda f: len(f[0]), reverse=True):
+            if len(value) < 3:
                 continue
-            text = re.sub(re.escape(e.value), self.entity_token(e), text, flags=re.I)
+            text = re.sub(rf"(?<![\w.-]){re.escape(value)}(?![\w-])" if value != e.value else re.escape(value),
+                          self.entity_token(e), text, flags=re.I)
         text = _URL.sub(lambda m: self.token("URL", m.group(0)), text)
         text = _EMAIL.sub(lambda m: self.token("EMAIL", m.group(0)), text)
         text = _IPV4.sub(lambda m: self.token(_ip_class(m.group(0)) or "IP_EXT", m.group(0)), text)
@@ -116,6 +120,18 @@ class Pseudonymizer:
                         if k not in ("mde_device_id",)})
                       for e, tok in ents],
         )
+
+
+def _forms(e: Entity) -> list[str]:
+    """The entity value plus the short form people write in free text."""
+    forms = [e.value]
+    if e.kind == EntityKind.host and "." in e.value and not _IPV4.fullmatch(e.value):
+        forms.append(e.value.split(".", 1)[0])
+    elif e.kind in (EntityKind.user, EntityKind.mailbox) and "@" in e.value:
+        forms.append(e.value.split("@", 1)[0])
+    elif e.kind == EntityKind.user and "\\" in e.value:
+        forms.append(e.value.rsplit("\\", 1)[1])
+    return forms
 
 
 @dataclass

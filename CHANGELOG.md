@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 — 2026-12-03
+
+- **Triage workbench** (`/`): scenario picker, KPIs, eight-stage pipeline view, raw-vs-model side-by-side,
+  safety-gate decisions with rule explanations, approvals panel, strict CSP, all untrusted text via `textContent`.
+- **`socrates demo`**: local-only launcher with the example tenants, fresh state, simulate mode and one-time keys
+  passed in the URL fragment.
+- **Analyst drafts** (`products.py`): client brief, hunt hypotheses with Sentinel/Defender KQL, TLP:AMBER IOC
+  package that withholds internal addresses, and warnings when alert text addresses the AI. Template-based, not
+  model-written.
+- **Privacy fix:** short host names (`WS-JDOE-01`) and user local parts (`jdoe`) in free text are now masked as
+  their entity's token. Found with the workbench's side-by-side view; regression test added.
+- Verdicts record `model_facts`, the exact pseudonymised facts the model was given.
+
 ## 2.0.0 — 2026-12-02
 
 MSSP edition: multi-source ingest, multi-tenancy, privacy gateway, verified grounding, personal SOAR, evaluation

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import sys
@@ -142,6 +143,43 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    """Interview / laptop demo: example tenants, fresh state, one-time keys in the URL fragment."""
+    import secrets
+    import tempfile
+    import webbrowser
+
+    import uvicorn
+
+    from .api import create_app
+    from .pipeline import _default_dir
+
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print("demo binds to this machine only; use `socrates serve` with real keys for anything else")
+        return 2
+    tenants_dir = Path(args.tenants) if args.tenants else _default_dir("SOCRATES_TENANTS", "tenants")
+    state = Path(tempfile.mkdtemp(prefix="socrates-demo-"))
+    base = TenantRegistry.from_dir(tenants_dir, state)
+    keys: dict[str, str] = {}
+    configs = {}
+    for tid in base.ids():
+        key = secrets.token_urlsafe(18)
+        keys[tid] = key
+        configs[tid] = base.config(tid).model_copy(
+            update={"api_key_sha256": hashlib.sha256(key.encode()).hexdigest(), "execution_mode": "simulate"})
+    registry = TenantRegistry(configs, state)
+    # Keys travel in the URL fragment, which browsers never send to the server or log.
+    frag = "&".join(f"{t}={k}" for t, k in keys.items())
+    url = f"http://{args.host}:{args.port}/#{frag}"
+    print(f"SOCrates demo · tenants: {', '.join(keys)} · state: {state} (simulate mode, synthetic data)")
+    print(f"Open: {url}")
+    if args.open:
+        webbrowser.open(url)
+    app = create_app(registry, engine=args.engine)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def cmd_attack(args: argparse.Namespace) -> int:
     from .attack import DEFAULT_CATALOG, AttackCatalog
 
@@ -228,6 +266,15 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--port", type=int, default=8080)
     s.add_argument("--engine", choices=["auto", "llm", "heuristic"], default="auto")
     s.set_defaults(func=cmd_serve)
+
+    dm = sub.add_parser("demo", help="launch the triage workbench with example tenants (local only)")
+    dm.add_argument("--port", type=int, default=8080)
+    dm.add_argument("--host", default="127.0.0.1")
+    dm.add_argument("--tenants", default=None, help="tenant YAML directory (default: bundled examples)")
+    dm.add_argument("--engine", choices=["auto", "llm", "heuristic"], default="auto",
+                    help="auto uses a local Ollama model if one is running, else the rule engine")
+    dm.add_argument("--open", action="store_true", help="open the browser")
+    dm.set_defaults(func=cmd_demo)
 
     at = sub.add_parser("attack", help="ATT&CK catalog tools")
     at_sub = at.add_subparsers(dest="attack_cmd", required=True)

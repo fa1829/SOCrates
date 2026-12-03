@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOCrates · Triage workbench</title>
+<style>
+:root{--bg:#0d1726;--panel:#14223a;--panel2:#1a2b47;--line:#263a5c;--ink:#eef2f7;--mute:#9aa8bd;
+  --amber:#f2a541;--teal:#3fb6c9;--crit:#ff6b6b;--high:#ff9f43;--med:#f6c945;--low:#6cb4ff;--ok:#4cd38a;--deny:#ff6b6b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:#0a1320;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand b{font-size:19px;letter-spacing:.01em}.brand span{color:var(--mute)}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.pill.good{color:var(--ok);border-color:#2b6b4b}.pill.bad{color:var(--crit);border-color:#7a3333}.pill.warn{color:var(--amber);border-color:#7a5a2a}
+select,input{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px 9px}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr) 300px;gap:14px;padding:14px 18px;align-items:start}
+@media(max-width:1250px){.layout{grid-template-columns:300px minmax(0,1fr)}.right{grid-column:1/-1}}
+@media(max-width:820px){.layout{grid-template-columns:1fr}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;font-weight:600}
+.scen{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;cursor:pointer}
+.scen:hover,.scen.on{border-color:var(--amber)}
+.scen b{display:block;font-size:14.5px}.scen small{color:var(--mute);display:block;line-height:1.4}
+.scen .src{color:var(--teal);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+textarea{width:100%;height:150px;background:#0b1422;border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+.run{width:100%;margin-top:10px;background:var(--amber);color:#0d1726;border:0;border-radius:9px;padding:10px;font-weight:700;font-size:15px;cursor:pointer}
+.run:disabled{opacity:.6;cursor:wait}
+.note{color:var(--mute);font-size:12px;margin:8px 0 0}
+.hero{padding:26px}.hero h1{margin:0 0 6px;font-size:26px}.hero p{color:var(--mute);margin:0 0 18px;max-width:760px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.flow div{background:var(--panel2);border-radius:10px;padding:12px;border-left:4px solid var(--teal)}
+.flow b{display:block}.flow small{color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .v{font-size:24px;font-weight:700;line-height:1.1}.kpi .l{color:var(--mute);font-size:12px}
+.kpi.k-amber .v{color:var(--amber)}.kpi.k-ok .v{color:var(--ok)}.kpi.k-bad .v{color:var(--crit)}.kpi.k-teal .v{color:var(--teal)}
+.alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.arow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;text-align:left}
+.arow.on{border-color:var(--amber);background:var(--panel2)}
+.arow .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sev{font-weight:700;font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.critical{color:var(--crit)}.high{color:var(--high)}.medium{color:var(--med)}.low,.informational{color:var(--low)}
+.disp{font-size:12px;border-radius:999px;padding:2px 10px;border:1px solid var(--line);white-space:nowrap}
+.disp.true_positive{color:var(--crit);border-color:#7a3333}.disp.benign_positive,.disp.false_positive{color:var(--ok);border-color:#2b6b4b}.disp.needs_review{color:var(--amber);border-color:#7a5a2a}
+.steps{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:0 0 12px}
+.step{background:var(--panel2);border-radius:9px;padding:8px;border-top:3px solid var(--teal);min-width:0}
+.step b{display:block;font-size:12.5px}.step small{color:var(--mute);font-size:11.5px;display:block;line-height:1.35;overflow-wrap:anywhere}
+.step.gate{border-top-color:var(--amber)}.step.warn{border-top-color:var(--crit)}
+@media(max-width:1100px){.steps{grid-template-columns:repeat(4,1fr)}}
+.warnbox{background:#3a1d22;border:1px solid #7a3333;color:#ffd6d6;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;color:var(--mute);cursor:pointer;font-weight:600}
+.tab.on{color:var(--ink);border-bottom-color:var(--amber)}
+.big{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.conf{flex:1;min-width:160px;height:10px;background:#0b1422;border-radius:6px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--teal)}
+.chip{display:inline-block;background:#0b1422;border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin:0 6px 6px 0;font-size:12.5px;color:var(--ink);text-decoration:none}
+a.chip:hover{border-color:var(--teal)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--mute);font-size:12px;font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid #1f3150;padding:7px 8px;vertical-align:top;overflow-wrap:anywhere}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1000px){.two{grid-template-columns:1fr}}
+.pane{background:#0b1422;border:1px solid var(--line);border-radius:10px;padding:12px}
+.pane h3{margin:0 0 8px;font-size:13.5px}
+.pane.raw h3{color:var(--crit)}.pane.masked h3{color:var(--ok)}
+.tok{background:#173b2b;color:#8ff0bd;border-radius:4px;padding:0 3px}
+.fact{margin:0 0 6px}.fact .id{color:var(--amber);margin-right:6px}
+.act{background:var(--panel2);border-radius:10px;padding:10px 12px;margin-bottom:8px;border-left:4px solid var(--line)}
+.act.auto_approve{border-left-color:var(--ok)}.act.require_approval{border-left-color:var(--amber)}.act.deny{border-left-color:var(--deny)}
+.act .h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dec{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dec.auto_approve{color:var(--ok)}.dec.require_approval{color:var(--amber)}.dec.deny{color:var(--deny)}
+.reason{color:var(--mute);font-size:13px;margin-top:4px}.reason b{color:var(--ink)}
+pre{white-space:pre-wrap;background:#0b1422;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre.prose{font:14px/1.55 "Segoe UI",system-ui,sans-serif}
+.copy{float:right;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:3px 10px;cursor:pointer;font-size:12px}
+.hunt{margin-bottom:14px}.hunt p{margin:4px 0 8px}
+.appr{background:var(--panel2);border-radius:10px;padding:10px;margin-bottom:8px}
+.appr b{display:block}.appr .reason{font-size:12px}
+.btns{display:flex;gap:6px;margin-top:8px}
+.ok,.no{flex:1;border-radius:7px;padding:5px;cursor:pointer;background:none}
+.ok{border:1px solid var(--ok);color:var(--ok)}.no{border:1px solid var(--crit);color:var(--crit)}
+.muted{color:var(--mute)}
+.hidden{display:none!important}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;margin-bottom:10px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>SOCrates</b><span>Triage workbench · local LLM + policy-gated SOAR</span></div>
+  <label class="muted">Client <select id="tenant"></select></label>
+  <input id="key" type="password" placeholder="Tenant API key" size="16" class="hidden">
+  <input id="analyst" placeholder="Analyst ID" size="12" value="analyst.demo">
+  <span id="engine" class="pill">engine: ?</span>
+  <span id="mode" class="pill warn">simulate</span>
+  <span id="audit" class="pill">audit: ?</span>
+</header>
+
+<div class="layout">
+  <aside class="box">
+    <h2>1 · Alerts in</h2>
+    <div id="scenarios"><p class="muted">Loading scenarios…</p></div>
+    <details id="rawbox">
+      <summary class="muted" style="cursor:pointer">Raw alert JSON (edit or paste your own)</summary>
+      <textarea id="records" spellcheck="false"></textarea>
+    </details>
+    <button class="run" id="run">Triage</button>
+    <p class="note" id="msg">Synthetic data only. Actions run in simulation mode.</p>
+  </aside>
+
+  <main>
+    <section id="hero" class="box hero">
+      <h1>From raw alert to a reviewed decision in seconds</h1>
+      <p>Pick a scenario on the left. SOCrates masks client identifiers, asks a local model for a verdict mapped to MITRE ATT&amp;CK, checks every claim, lets deterministic rules decide what may run, and drafts the client brief, hunt queries and IOC package for the analyst to review.</p>
+      <div class="flow">
+        <div><b>Mask</b><small>Names, hosts and IPs become tokens before any model sees them.</small></div>
+        <div><b>Decide</b><small>Verdict, severity, ATT&amp;CK, each claim tied to a fact.</small></div>
+        <div><b>Gate</b><small>Code, not the model, decides: auto, ask a human, or deny.</small></div>
+        <div><b>Draft</b><small>Client brief, KQL hunts and IOCs, ready to edit.</small></div>
+      </div>
+    </section>
+
+    <section id="out" class="hidden">
+      <div class="kpis" id="kpis"></div>
+      <div class="alerts" id="alerts"></div>
+      <div class="box">
+        <div class="steps" id="steps"></div>
+        <div id="warn"></div>
+        <div class="tabs" id="tabs"></div>
+        <div id="panel"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="box right">
+    <h2>2 · Waiting for a human</h2>
+    <div id="approvals" class="muted">Nothing yet.</div>
+    <p class="note">Approvals need an analyst ID and are written to a hash-chained audit log.</p>
+  </aside>
+</div>
+
+<script>
+// Alert text is attacker-controlled: everything is rendered with textContent, never innerHTML.
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = String(text); return e; };
+const add = (parent, ...kids) => { for (const k of kids) if (k) parent.append(k); return parent; };
+
+// One-time demo keys arrive in the URL fragment (never sent to the server); drop them from the address bar.
+const KEYS = {};
+for (const part of location.hash.replace(/^#/, "").split("&")) {
+  const i = part.indexOf("="); if (i > 0) KEYS[decodeURIComponent(part.slice(0, i))] = decodeURIComponent(part.slice(i + 1));
+}
+if (location.hash) history.replaceState(null, "", location.pathname);
+
+let SCEN = [], RESULTS = [], CUR = 0, TAB = "verdict", LAST = null;
+
+function setupTenants() {
+  const sel = $("tenant"); sel.replaceChildren();
+  const ids = Object.keys(KEYS);
+  if (!ids.length) { sel.classList.add("hidden"); $("key").classList.remove("hidden"); return; }
+  for (const t of ids) add(sel, Object.assign(el("option", null, t), { value: t }));
+  sel.onchange = () => { RESULTS = []; $("out").classList.add("hidden"); $("hero").classList.remove("hidden"); refresh(); };
+}
+const apiKey = () => Object.keys(KEYS).length ? KEYS[$("tenant").value] : $("key").value;
+async function call(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json",
+    "X-API-Key": apiKey(), "X-Analyst": $("analyst").value } });
+  if (!r.ok) throw new Error(`${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.json();
+}
+
+async function loadScenarios() {
+  const box = $("scenarios"); box.replaceChildren();
+  try { SCEN = (await (await fetch("/v1/scenarios")).json()).scenarios; }
+  catch { box.textContent = "Could not load scenarios."; return; }
+  for (const s of SCEN) {
+    const b = el("button", "scen");
+    add(b, el("span", "src", s.source), el("b", null, s.name), el("small", null, s.summary));
+    b.onclick = () => { document.querySelectorAll(".scen").forEach(x => x.classList.remove("on")); b.classList.add("on");
+      $("records").value = JSON.stringify(s.records, null, 1); triage(); };
+    box.append(b);
+  }
+}
+
+function parseRecords(text) {
+  text = text.trim(); if (!text) throw new Error("No alerts: pick a scenario or paste JSON.");
+  if (text.startsWith("[")) return JSON.parse(text);
+  if (text.startsWith("{")) { try { return [JSON.parse(text)]; } catch { /* JSON lines */ } }
+  return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+}
+
+async function triage() {
+  const btn = $("run"); btn.disabled = true; $("msg").textContent = "Triaging…";
+  try {
+    const t0 = performance.now();
+    const out = await call("/v1/alerts", { method: "POST",
+      body: JSON.stringify({ format: "auto", records: parseRecords($("records").value) }) });
+    const ms = Math.round(performance.now() - t0);
+    LAST = { ...out, ms }; RESULTS = out.results; CUR = 0; TAB = "verdict";
+    $("engine").textContent = out.engine === "heuristic" ? "engine: rules (no local model running)" : "engine: " + out.engine;
+    $("mode").textContent = out.execution_mode;
+    $("hero").classList.add("hidden"); $("out").classList.remove("hidden");
+    renderAll();
+    $("msg").textContent = `${RESULTS.length} alert(s) triaged in ${ms} ms for ${out.tenant_name}.`;
+    refresh();
+  } catch (e) { $("msg").textContent = String(e.message || e); }
+  finally { btn.disabled = false; }
+}
+
+const TOKEN_RE = /\b(?:IP_INT|IP_EXT|IP|USER|HOST|DOMAIN|URL|HASH|PROC|MAILBOX|APP|EMAIL)_[0-9a-f]{4,}\b|\[REDACTED[^\]]*\]/g;
+function tokensIn(text) { return (String(text).match(TOKEN_RE) || []); }
+function tokenised(text) {
+  const span = el("span"); let last = 0; const s = String(text);
+  for (const m of s.matchAll(TOKEN_RE)) {
+    span.append(document.createTextNode(s.slice(last, m.index)), el("span", "tok", m[0])); last = m.index + m[0].length;
+  }
+  span.append(document.createTextNode(s.slice(last))); return span;
+}
+
+function renderAll() { renderKpis(); renderAlerts(); renderDetail(); }
+
+function renderKpis() {
+  const acts = RESULTS.flatMap(r => r.actions);
+  const masked = new Set(RESULTS.flatMap(r => Object.values(r.verdict.model_facts || {}).flatMap(tokensIn)));
+  const drafts = RESULTS.reduce((n, r) => n + 1 + r.products.hunt.hunts.length, 0);
+  const k = [
+    ["Alerts triaged", RESULTS.length, ""], ["Time end to end", LAST.ms + " ms", "k-teal"],
+    ["Identifiers masked", masked.size, "k-ok"], ["Correlated incidents", LAST.incidents, ""],
+    ["Ran automatically", acts.filter(a => ["executed", "simulated"].includes(a.status)).length, "k-ok"],
+    ["Waiting for a human", acts.filter(a => a.status === "pending").length, "k-amber"],
+    ["Blocked by policy", acts.filter(a => a.status === "denied").length, "k-bad"],
+    ["Drafts written", drafts, "k-teal"]];
+  const box = $("kpis"); box.replaceChildren();
+  for (const [l, v, c] of k) { const d = el("div", "kpi " + c); add(d, el("div", "v", v), el("div", "l", l)); box.append(d); }
+}
+
+function renderAlerts() {
+  const box = $("alerts"); box.replaceChildren();
+  RESULTS.forEach((r, i) => {
+    const v = r.verdict, row = el("button", "arow" + (i === CUR ? " on" : ""));
+    add(row, el("span", "sev " + v.severity, v.severity), el("span", "t", r.alert.title),
+        el("span", "disp " + v.disposition, v.disposition.replace("_", " ") + " · " + Math.round(v.confidence * 100) + "%"));
+    row.onclick = () => { CUR = i; renderAlerts(); renderDetail(); };
+    box.append(row);
+  });
+}
+
+const DEC = { auto_approve: "runs automatically", require_approval: "needs a human", deny: "denied" };
+function renderDetail() {
+  const r = RESULTS[CUR], v = r.verdict, a = r.alert, p = r.products;
+  const facts = v.model_facts || {}, tok = new Set(Object.values(facts).flatMap(tokensIn));
+  const ver = v.verification || { passed: true, issues: [], grounded_evidence_ratio: 1 };
+  const dec = (d) => r.actions.filter(x => x.decision === d).length;
+  const steps = [
+    ["Ingest", a.source === "sentinel" ? "Microsoft Sentinel" : a.source === "defender" ? "Defender XDR" : a.source], ["Correlate", r.incident_id ? `incident ${r.incident_id}` : "single alert"],
+    ["Mask", `${tok.size} identifiers → tokens`], ["Retrieve", `${v.knowledge_used.length} ATT&CK / runbook refs`],
+    ["Decide", `${v.engine} · ${v.latency_ms} ms`],
+    ["Verify", `${ver.passed ? "passed" : "failed"} · ${Math.round((ver.grounded_evidence_ratio ?? 1) * 100)}% grounded`],
+    ["Gate", `${dec("auto_approve")} auto · ${dec("require_approval")} ask · ${dec("deny")} deny`],
+    ["Draft", `brief · ${p.hunt.hunts.length} hunt · ${p.iocs.indicators.length} IOC`]];
+  const sb = $("steps"); sb.replaceChildren();
+  steps.forEach(([b, s], i) => { const d = el("div", "step" + (i === 6 ? " gate" : "") + (i === 5 && !ver.passed ? " warn" : ""));
+    add(d, el("b", null, `${i + 1} ${b}`), el("small", null, s)); sb.append(d); });
+  const w = $("warn"); w.replaceChildren();
+  for (const msg of p.warnings) w.append(el("div", "warnbox", "⚠ " + msg));
+  const tabs = [["verdict", "Verdict"], ["model", "What the model saw"], ["gate", "Safety gate"],
+                ["brief", "Client brief"], ["hunt", "Hunt + KQL"], ["ioc", "IOC package"]];
+  const tb = $("tabs"); tb.replaceChildren();
+  for (const [id, label] of tabs) { const b = el("button", "tab" + (TAB === id ? " on" : ""), label);
+    b.onclick = () => { TAB = id; renderDetail(); }; tb.append(b); }
+  const pane = $("panel"); pane.replaceChildren();
+  ({ verdict, model, gate, brief, hunt, ioc })[TAB](pane, r);
+}
+
+function copyBtn(text) { const b = el("button", "copy", "Copy");
+  b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; } }; return b; }
+
+function verdict(pane, r) {
+  const v = r.verdict, top = el("div", "big"), bar = el("div", "conf"), fill = el("i");
+  fill.style.width = Math.round(v.confidence * 100) + "%"; bar.append(fill);
+  add(top, el("span", "disp " + v.disposition, v.disposition.replace("_", " ")), el("span", "sev " + v.severity, v.severity),
+      el("span", "muted", `confidence ${Math.round(v.confidence * 100)}%`), bar);
+  pane.append(top, el("p", null, v.summary));
+  const ch = el("div");
+  for (const t of v.mitre_techniques) { const id = t.split(" ")[0];
+    const aEl = el("a", "chip", t); aEl.href = "https://attack.mitre.org/techniques/" + id.replace(".", "/") + "/";
+    aEl.target = "_blank"; aEl.rel = "noopener noreferrer"; ch.append(aEl); }
+  pane.append(el("h2", null, "MITRE ATT&CK"), ch, el("h2", null, "Evidence (every claim cites a fact)"));
+  const t = el("table"); add(t, add(el("tr"), el("th", null, "Fact"), el("th", null, "Claim"), el("th", null, "Source fact")));
+  for (const e of v.evidence) add(t, add(el("tr"), el("td", "mono", e.fact_id), el("td", null, e.statement), el("td", "muted", e.fact)));
+  pane.append(t, el("h2", null, "Reasoning"), el("p", "muted", v.reasoning));
+  const kn = el("div"); for (const k of v.knowledge_used) kn.append(el("span", "chip", k));
+  pane.append(el("h2", null, "Knowledge retrieved"), kn,
+    el("p", "note", `engine ${v.engine} · ${v.latency_ms} ms · prompt sha256 ${String(v.prompt_sha256 || "").slice(0, 16)}…`));
+}
+
+function model(pane, r) {
+  const a = r.alert, two = el("div", "two"), raw = el("div", "pane raw"), m = el("div", "pane masked");
+  raw.append(el("h3", null, "Raw alert: stays inside the SOC"), el("p", "fact", a.title), el("p", "fact muted", a.description));
+  const et = el("table"); for (const e of a.entities) add(et, add(el("tr"), el("td", "muted", e.kind), el("td", "mono", e.value)));
+  raw.append(et);
+  m.append(el("h3", null, "Sent to the model: pseudonymised"));
+  for (const [id, f] of Object.entries(r.verdict.model_facts || {})) {
+    const pEl = el("p", "fact mono"); add(pEl, el("span", "id", id), tokenised(f)); m.append(pEl); }
+  two.append(raw, m); pane.append(two,
+    el("p", "note", "Tokens are HMAC-SHA256 with a per-client key: the same value always gets the same token, so the model can still correlate, but tokens from one client can't be linked to another. Real values are restored only in the analyst's view."));
+}
+
+const RULES = { D1: "action not allowed for this client", D2: "unknown action or no valid target",
+  D3: "containment needs a confirmed true positive", A1: "proposed by the model, only playbooks auto-run",
+  A2: "fallback engine or failed verification", A3: "critical asset or privileged user",
+  A4: "won't auto-block an internal address", A5: "model samples disagree", A6: "severity was escalated above the product's",
+  A7: "below this client's auto-approval threshold", A8: "hourly circuit breaker reached" };
+function gate(pane, r) {
+  const lg = el("div", "legend");
+  for (const [c, t] of [["var(--ok)", "runs automatically (reversible, client opted in)"], ["var(--amber)", "needs a human"], ["var(--deny)", "denied"]]) {
+    const s = el("span", null, t); s.style.setProperty("--c", c); lg.append(s); }
+  pane.append(lg);
+  if (!r.actions.length) pane.append(el("p", "muted", "No actions proposed."));
+  for (const x of r.actions) {
+    const d = el("div", "act " + x.decision), h = el("div", "h");
+    add(h, el("b", null, x.action.replaceAll("_", " ")), el("span", "mono", x.target_display),
+        el("span", "dec " + x.decision, DEC[x.decision] || x.decision), el("span", "muted", `status: ${x.status} · from ${x.origin}`));
+    d.append(h);
+    for (const reason of x.reasons) { const m = /^([AD]\d)\s+(.*)$/.exec(reason), rr = el("div", "reason");
+      if (m) add(rr, el("b", null, m[1] + " "), document.createTextNode((RULES[m[1]] ? RULES[m[1]] + ": " : "") + m[2]));
+      else rr.textContent = reason;
+      d.append(rr); }
+    if (!x.reasons.length) d.append(el("div", "reason", "Meets this client's auto-approval rule."));
+    pane.append(d);
+  }
+  pane.append(el("p", "note", "These rules are plain code with unit tests. A prompt injection can change the model's opinion, not the rules."));
+}
+
+function brief(pane, r) {
+  const t = r.products.client_brief; pane.append(copyBtn(t), el("h2", null, "Client brief (draft for review)"), el("pre", "prose", t));
+}
+
+function hunt(pane, r) {
+  const h = r.products.hunt;
+  if (!h.hunts.length) pane.append(el("p", "muted", "No technique-specific hunt template; use the entity pivot below."));
+  for (const x of h.hunts) { const d = el("div", "hunt");
+    add(d, copyBtn(x.kql), el("h2", null, "Hypothesis · " + x.technique), el("p", null, x.hypothesis), el("pre", null, x.kql)); pane.append(d); }
+  if (h.entity_pivot) { const d = el("div", "hunt"); add(d, copyBtn(h.entity_pivot), el("h2", null, "Entity pivot (Sentinel)"), el("pre", null, h.entity_pivot)); pane.append(d); }
+  pane.append(el("p", "note", h.note));
+}
+
+function ioc(pane, r) {
+  const k = r.products.iocs, js = JSON.stringify(k, null, 2);
+  pane.append(copyBtn(js), el("h2", null, k.tlp), el("p", "muted", k.assessment));
+  const tt = el("div"); for (const t of k.ttps) tt.append(el("span", "chip", t)); pane.append(tt);
+  const t = el("table"); add(t, add(el("tr"), el("th", null, "Type"), el("th", null, "Indicator"), el("th", null, "Use")));
+  for (const i of k.indicators) add(t, add(el("tr"), el("td", null, i.type), el("td", "mono", i.value), el("td", "muted", i.suggested_use)));
+  for (const b of k.behaviours) add(t, add(el("tr"), el("td", null, "behaviour"), el("td", "mono", b.value), el("td", "muted", "hunt / detection idea")));
+  if (!k.indicators.length && !k.behaviours.length) add(t, add(el("tr"), el("td", "muted", "none"), el("td"), el("td")));
+  pane.append(t);
+  if (k.withheld_internal.length) pane.append(el("p", "note", `Withheld (internal): ${k.withheld_internal.join(", ")}. ${k.note}`));
+}
+
+async function refresh() {
+  try {
+    const au = await call("/v1/audit/verify");
+    $("audit").textContent = au.valid ? "audit chain: valid" : `audit: BROKEN @${au.first_bad_entry}`;
+    $("audit").className = "pill " + (au.valid ? "good" : "bad");
+    const rows = await call("/v1/approvals"), box = $("approvals"); box.replaceChildren(); box.classList.remove("muted");
+    if (!rows.length) { box.append(el("p", "muted", "No pending actions.")); return; }
+    for (const p of rows) {
+      const c = el("div", "appr");
+      add(c, el("b", null, `${p.action.replaceAll("_", " ")} → ${p.target_display.split(":").slice(1).join(":")}`),
+          el("div", "muted", `${p.origin} · ${p.approvals.length} approval(s)`));
+      for (const reason of p.reasons) c.append(el("div", "reason", reason));
+      const btns = el("div", "btns"), yes = el("button", "ok", "Approve"), no = el("button", "no", "Reject");
+      yes.onclick = () => decide(p.id, true); no.onclick = () => decide(p.id, false);
+      add(btns, yes, no); c.append(btns); box.append(c);
+    }
+  } catch (e) { $("approvals").textContent = String(e.message || e); }
+}
+async function decide(id, approve) {
+  try { const r = await call(`/v1/approvals/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ approve }) });
+    $("msg").textContent = `${approve ? "Approved" : "Rejected"}: ${r.action || id} → ${r.status}`; }
+  catch (e) { $("msg").textContent = String(e.message || e); }
+  refresh();
+}
+
+$("run").onclick = triage;
+$("key").onchange = refresh;
+setupTenants(); loadScenarios(); refresh();
+</script>
+</body>
+</html>
