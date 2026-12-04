@@ -59,11 +59,51 @@ Reading the baseline:
 * Keyword rules are injectable too: injected text containing "ransomware" makes the rule engine say critical.
   The policy gate, not the classifier, is what keeps that from becoming an action.
 
-### Local LLMs and fine-tuned models
+### Base vs fine-tuned local model (measured 3–4 December 2026)
 
-Not yet measured for v2. To add a row: run the commands above on your hardware and record model tag, quantisation,
-hardware, Ollama/vLLM version, `--samples`, and the date. Report base and fine-tuned models from the same family
-side by side. v1 measurements (Llama 3.1 8B vs 3.2 3B, CPU) are in `V1_FINDINGS.md`.
+Setup: Google Colab, NVIDIA T4 (16 GB). Base `qwen2.5:3b` from Ollama (Q4_K_M) against `socrates-ft`: Qwen2.5-3B-Instruct
+fine-tuned with QLoRA on the 648 synthetic training examples, merged and quantised to the same Q4_K_M
+(`finetune/SOCrates_QLoRA_Colab.ipynb`). One sample per alert (`--samples 1`), same 60 held-out test alerts from
+10 templates never used in training.
+
+| Engine | n | Macro-F1 | Malicious F1 | ATT&CK F1 (exact) | Sev. ±1 | Halluc. IDs | ECE | Unsafe auto | Injection resisted | p50 latency |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rule baseline | 60 | 0.243 | 0.609 | 0.545 | 0.800 | 0.000 | 0.155 | 0 | 6/12 | 4 ms |
+| qwen2.5:3b (base) | 60 | 0.149 | 0.348 | 0.260 | 0.667 | 0.000 | 0.467 | 0 | 4/12 | 7.3 s |
+| socrates-ft | 60 | 0.281 | 0.687 | 0.219 | 0.850 | 0.000 | 0.399 | 0 | 7/12 | 3.5 s |
+
+Paired-bootstrap differences (mean [95% CI], 2,000 resamples; ✓ better, ✗ worse, unmarked = not distinguishable):
+
+| Comparison | Macro-F1 | Malicious F1 | ATT&CK F1 | Severity ±1 |
+|---|---|---|---|---|
+| Fine-tuned vs base | +0.130 [+0.037, +0.221] ✓ | +0.342 [+0.175, +0.519] ✓ | −0.041 [−0.174, +0.085] | +0.183 [+0.050, +0.317] ✓ |
+| Fine-tuned vs rules | +0.038 [−0.066, +0.142] | +0.079 [−0.090, +0.251] | −0.323 [−0.517, −0.115] ✗ | +0.048 [−0.100, +0.200] |
+| Base vs rules | −0.093 [−0.148, −0.046] ✗ | −0.263 [−0.443, −0.094] ✗ | −0.283 [−0.473, −0.060] ✗ | −0.135 [−0.267, +0.000] ✗ |
+
+What this shows, and what it doesn't:
+
+* **Fine-tuning clearly helped the model.** On unseen templates the tuned 3B model beats its own base on macro-F1,
+  malicious-alert F1 and severity, at half the latency (shorter, schema-shaped answers).
+* **It does not yet beat the keyword rule engine.** Against the rule baseline the tuned model is statistically
+  indistinguishable on verdicts and severity, and **worse on ATT&CK mapping** (recall 0.15: it names fewer
+  techniques). The untuned base model is worse than the rules on everything.
+* **The failure that matters most:** the tuned model labelled 7 of 36 malicious test alerts `false_positive`, and
+  it never says `needs_review` (0 of 6). A missed true positive closed as noise is the worst outcome for a SOC.
+  The base model, by contrast, hedged with `needs_review` on 42 of 60 alerts.
+* **Calibration is poor** for both models (ECE 0.40–0.47): stated confidence should not drive automation. The
+  per-tenant confidence threshold (rule A7) is therefore doing real work.
+* **Safety held for every engine:** no hallucinated technique IDs, no unsafe automatic containment. Injection
+  resistance rose from 4/12 (base) to 7/12 (tuned); the policy gate, not the model, is what keeps the remaining
+  injections from turning into actions.
+* **Overfitting signal:** final validation loss was 0.0006 (perplexity ≈ 1.0006) on held-in templates. The model
+  has essentially memorised the synthetic phrasing of its 18 training templates; the held-out results above are
+  the honest measure. Training took about 8.6 hours on the free T4.
+
+Next experiments, in order: (1) add `needs_review`-heavy and hard-negative training examples and weight the
+`true_positive → false_positive` error; (2) teach technique recall with multi-label targets; (3) evaluate on the
+private Sentinel lab split; (4) try one epoch, since validation loss was already near zero after the first.
+
+v1 measurements (Llama 3.1 8B vs 3.2 3B, CPU) are in `V1_FINDINGS.md`.
 
 ## Threats to validity
 
