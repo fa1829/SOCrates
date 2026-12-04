@@ -173,6 +173,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
     url = f"http://{args.host}:{args.port}/#{frag}"
     print(f"SOCrates demo · tenants: {', '.join(keys)} · state: {state} (simulate mode, synthetic data)")
     print(f"Open: {url}")
+    print("      (copy the whole address: the client keys are the part after '#')")
     if args.open:
         webbrowser.open(url)
     app = create_app(registry, engine=args.engine)
