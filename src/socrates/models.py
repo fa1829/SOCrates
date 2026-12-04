@@ -199,6 +199,9 @@ class Verdict(BaseModel):
     reasoning: str
     engine: str
     knowledge_used: list[str] = Field(default_factory=list)
+    # The pseudonymised facts the model was given, keyed by fact id. Kept for
+    # explainability: a reviewer can see exactly what the model saw.
+    model_facts: dict[str, str] = Field(default_factory=dict)
     verification: VerificationReport = Field(
         default_factory=lambda: VerificationReport(passed=True))
     self_consistency: float | None = None   # agreement across samples, if sampled

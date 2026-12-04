@@ -72,3 +72,15 @@ def test_prompt_lists_only_tenant_allowed_actions():
     pz = Pseudonymizer(b"k")
     p = build_prompt(alert(), None, [], ["open_ticket", "notify_soc"], pz)
     assert "open_ticket" in p.user and "isolate_host" not in p.user
+
+
+def test_short_host_and_user_forms_are_masked_too():
+    # Found with the workbench's side-by-side view: free text says "WS-JDOE-01" and "jdoe",
+    # not the FQDN or UPN carried by the entity.
+    pz = Pseudonymizer(b"k")
+    host = Entity(kind=EntityKind.host, value="ws-jdoe-01.contoso.com")
+    user = Entity(kind=EntityKind.user, value="jdoe@contoso.com")
+    out = pz.scrub("winword.exe on WS-JDOE-01 under jdoe; jdoe2 and xjdoe are other words", [host, user])
+    assert "WS-JDOE-01" not in out and " jdoe;" not in out
+    assert pz.entity_token(host) in out and pz.entity_token(user) in out
+    assert "jdoe2" in out and "xjdoe" in out

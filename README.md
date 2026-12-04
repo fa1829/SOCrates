@@ -12,6 +12,13 @@ maps them to **MITRE ATT&CK**, and drives **per-client response playbooks** — 
 managed security service provider (MSSP): many clients, client-specific response authority, contractual SLAs,
 and client data that must not leave the SOC.
 
+![SOCrates triage workbench](docs/screenshots/workbench-3-gate.png)
+
+**Try it in one command:** `pip install -e . && socrates demo --open` starts the triage workbench on
+`127.0.0.1` with two example clients and four synthetic scenarios (identity takeover, endpoint compromise, a prompt
+injection aimed at the AI, and noise to close). It uses a local Ollama model if one is running and the rule engine
+otherwise. More screens in [docs/DEMO.md](docs/DEMO.md).
+
 The design question is not *"can an LLM triage alerts?"* but *"what would have to be true for an MSSP to let it?"*
 Every layer below answers one part of that.
 
@@ -101,13 +108,20 @@ socrates triage ... --samples 3               # self-consistency: majority vote 
 socrates triage ... --provider openai --model my-model   # vLLM / llama.cpp server / LM Studio
 ```
 
-### API and analyst console
+### Triage workbench and API
 
 ```bash
+socrates demo --open                                   # laptop demo: example clients, one-time keys, simulate mode
 docker compose -f deploy/docker-compose.yml up -d      # SOCrates + Ollama, bound to 127.0.0.1
-# or: socrates serve --tenants tenants/
-open http://127.0.0.1:8080/        # console: triage, evidence, approve/reject, audit status
+# or: socrates serve --tenants tenants/                # real tenants with their own API keys
+open http://127.0.0.1:8080/
 ```
+
+The workbench shows, for each alert: the verdict with ATT&CK and cited evidence; **what the model saw** next to the
+raw alert (pseudonymised tokens highlighted); the **safety gate** decision for every proposed action with the rule
+that fired; and three analyst drafts generated from templates, not by the model: a **client brief** in business
+language, **hunt hypotheses with Sentinel/Defender KQL**, and a **TLP:AMBER IOC package** that withholds internal
+addresses. Approvals happen in the side panel and go into the audit chain. The older minimal console is at `/console`.
 
 Tenants authenticate with their own API key (only its SHA-256 is stored in tenant config). No route accepts a
 tenant ID from the caller, so one client cannot reach another's data by editing a URL.

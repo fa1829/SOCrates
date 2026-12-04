@@ -20,11 +20,13 @@ POST /v1/rollbacks/run     run due time-boxed rollbacks
 GET  /v1/audit/verify      hash-chain integrity + head hash
 GET  /healthz              liveness (no auth)
 GET  /metrics              Prometheus counters (no entity values)
-GET  /                     minimal analyst console (static HTML)
+GET  /v1/scenarios          bundled synthetic demo scenarios (no auth; no client data)
+GET  /                     analyst triage workbench (static HTML)
 """
 # No "from __future__ import annotations": FastAPI must resolve the local
 # ``Tenant`` dependency alias at definition time.
 import hashlib
+import json
 import threading
 from pathlib import Path
 from typing import Annotated, Any
@@ -38,7 +40,10 @@ from .ingest import normalise
 from .llm import provider_from_env
 from .metrics import METRICS
 from .pipeline import Pipeline
+from .products import build_products
 from .tenancy import TenantConfig, TenantRegistry
+
+STATIC = Path(__file__).parent / "static"
 
 
 class AlertBatch(BaseModel):
@@ -86,9 +91,19 @@ def create_app(registry: TenantRegistry, engine: str = "auto") -> FastAPI:
         alerts = normalise(batch.records, tenant_id=cfg.id, fmt=batch.format)
         if not alerts:
             raise HTTPException(422, "no alerts could be parsed from records")
-        results, incidents = pipeline_for(cfg).run(alerts)
-        return {"tenant": cfg.id, "incidents": len(incidents),
-                "results": [r.to_dict() for r in results]}
+        pipe = pipeline_for(cfg)
+        results, incidents = pipe.run(alerts)
+        rows = []
+        for r in results:
+            row = r.to_dict()
+            row["products"] = build_products(row, cfg.name)
+            rows.append(row)
+        return {"tenant": cfg.id, "tenant_name": cfg.name, "engine": pipe.agent.engine_name,
+                "execution_mode": cfg.execution_mode, "incidents": len(incidents), "results": rows}
+
+    @app.get("/v1/scenarios")
+    def scenarios() -> Any:
+        return json.loads((STATIC / "scenarios.json").read_text(encoding="utf-8"))
 
     @app.get("/v1/verdicts")
     def verdicts(cfg: Tenant, limit: int = 50) -> list[dict[str, Any]]:
@@ -124,7 +139,17 @@ def create_app(registry: TenantRegistry, engine: str = "auto") -> FastAPI:
         return {"valid": ok, "first_bad_entry": bad, "head": audit.head()}
 
     @app.get("/", response_class=HTMLResponse)
+    def workbench() -> HTMLResponse:
+        html = (STATIC / "workbench.html").read_text(encoding="utf-8")
+        # Strict CSP: no third-party origins; alert text is attacker-controlled.
+        return HTMLResponse(html, headers={
+            "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                       "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                       "connect-src 'self'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+
+    @app.get("/console", response_class=HTMLResponse)
     def console() -> str:
-        return (Path(__file__).parent / "static" / "console.html").read_text(encoding="utf-8")
+        return (STATIC / "console.html").read_text(encoding="utf-8")
 
     return app

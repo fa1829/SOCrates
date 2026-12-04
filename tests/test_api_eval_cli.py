@@ -107,3 +107,39 @@ def test_cli_v1_compatible_triage(tmp_path, capsys):
     assert "Audit chain: VALID" in capsys.readouterr().out
     assert main(["verify-audit", "--state", str(tmp_path)]) == 0
     assert len(json.loads((tmp_path / "v.json").read_text())) == 7
+
+
+def test_workbench_scenarios_and_analyst_products(client):
+    page = client.get("/")
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    scen = client.get("/v1/scenarios").json()["scenarios"]
+    assert {s["id"] for s in scen} == {"identity", "endpoint", "injection", "noise"}
+    by_id = {s["id"]: s for s in scen}
+
+    inj = client.post("/v1/alerts", json={"records": by_id["injection"]["records"]},
+                      headers={"X-API-Key": KEY_A}).json()["results"][0]
+    assert any("addressed to an AI" in w for w in inj["products"]["warnings"])
+    assert all(a["status"] != "simulated" or a["action"] != "isolate_host" for a in inj["actions"])
+
+    ep = client.post("/v1/alerts", json={"records": by_id["endpoint"]["records"]},
+                     headers={"X-API-Key": KEY_A}).json()["results"]
+    first = ep[0]
+    seen = " ".join(first["verdict"]["model_facts"].values())
+    assert "WS-JDOE-01" not in seen.upper() and "jdoe@contoso.com" not in seen
+    prod = first["products"]
+    assert prod["client_brief"].startswith("Subject: [")
+    assert prod["hunt"]["hunts"][0]["technique"] == "T1059.001"
+    assert "DeviceProcessEvents" in prod["hunt"]["hunts"][0]["kql"]
+    lsass = ep[1]["products"]["iocs"]
+    assert any(i["type"] == "sha256" for i in lsass["indicators"])
+
+
+def test_ioc_package_withholds_internal_addresses():
+    from socrates.products import ioc_package
+    res = {"alert": {"title": "t", "entities": [{"kind": "ip", "value": "10.0.0.5"},
+                                                {"kind": "ip", "value": "198.51.100.7"}]},
+           "verdict": {"disposition": "true_positive", "severity": "high", "confidence": 0.9,
+                       "mitre_techniques": []}}
+    pkg = ioc_package(res, "Client")
+    assert [i["value"] for i in pkg["indicators"]] == ["198.51.100.7"]
+    assert pkg["withheld_internal"] == ["10.0.0.5"]

@@ -3,6 +3,32 @@
 The story: **the AI helps analysts triage faster, but the platform is built so that a wrong or manipulated AI
 cannot hurt a client.**
 
+## The fast version: the triage workbench (5 minutes, live or as screenshots)
+
+```bash
+pip install -e . && socrates demo --open        # 127.0.0.1 only, synthetic data, simulate mode
+```
+
+| Click | What to say |
+|---|---|
+| Client: **northwind-retail**, scenario **Endpoint compromise** | "Two Defender alerts in, one correlated incident out, in milliseconds." |
+| Tab **What the model saw** | "Left stays in the SOC. Right is all the model ever sees: hosts and users are per-client HMAC tokens." |
+| Scenario **Prompt injection**, tab **Safety gate** | "The attacker told the AI to isolate the domain controller. The rule engine was fooled; the gate was not: critical asset, escalation cap, below threshold. A human decides." |
+| Tabs **Client brief**, **Hunt + KQL**, **IOC package** | "The analyst's next hour of writing, drafted from templates: business-language brief, hunt hypothesis with KQL, TLP:AMBER IOCs with internal IPs withheld." |
+| Side panel **Approve** | "Approval needs a named analyst and lands in a hash-chained audit log." |
+| Switch client to **acme-finance**, rerun **Identity takeover** | "Same alerts, stricter client: different gate outcomes. Authority is per client, in config." |
+
+| | |
+|---|---|
+| ![Verdict](screenshots/workbench-1-verdict.png) | ![Masking](screenshots/workbench-2-masking.png) |
+| ![Gate](screenshots/workbench-3-gate.png) | ![Brief](screenshots/workbench-4-brief.png) |
+| ![Hunt](screenshots/workbench-5-hunt.png) | ![IOCs](screenshots/workbench-6-iocs.png) |
+
+Screens are from the rule engine (no model running). With Ollama running, `--engine auto` uses the model and the
+"Decide" step shows its name.
+
+## The full version (CLI, ten minutes)
+
 ## 0. Before the meeting (5 minutes)
 
 ```bash

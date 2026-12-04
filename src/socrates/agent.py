@@ -132,6 +132,7 @@ class TriageAgent:
             reasoning=pz.rehydrate(out.reasoning),
             engine=engine,
             knowledge_used=prompt.citations,
+            model_facts=dict(prompt.facts),
             verification=report,
             self_consistency=agreement,
             fallback_reason=fallback_reason,
