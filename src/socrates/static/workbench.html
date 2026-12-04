@@ -382,7 +382,13 @@ async function refresh() {
       yes.onclick = () => decide(p.id, true); no.onclick = () => decide(p.id, false);
       add(btns, yes, no); c.append(btns); box.append(c);
     }
-  } catch (e) { $("approvals").textContent = String(e.message || e); }
+  } catch (e) {
+    const noKey = !apiKey();
+    $("approvals").textContent = noKey
+      ? "No client key. Open the full address that `socrates demo` printed (everything after # included), or paste a tenant API key above."
+      : String(e.message || e);
+    if (noKey) $("msg").textContent = $("approvals").textContent;
+  }
 }
 async function decide(id, approve) {
   try { const r = await call(`/v1/approvals/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ approve }) });
